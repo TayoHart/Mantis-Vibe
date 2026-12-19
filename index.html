@@ -1,0 +1,1548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mantis | CSV explorer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172b2a;
+      --muted: #647573;
+      --line: #dce5e1;
+      --paper: #f5f7f3;
+      --panel: #fff;
+      --green: #176b55;
+      --green-dark: #10513f;
+      --green-soft: #e5f1eb;
+      --orange: #e4a14b;
+      --shadow: 0 12px 34px rgba(27, 55, 46, .06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.5 "Segoe UI", Arial, sans-serif;
+    }
+
+    button, select, input { font: inherit; }
+    button, select { color: inherit; }
+
+    .shell { max-width: 1240px; margin: 0 auto; padding: 28px 30px 56px; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 48px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; font-weight: 750; letter-spacing: -.03em; }
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 35px;
+      height: 35px;
+      border-radius: 11px;
+      background: var(--green);
+      color: #fff;
+      font-size: 19px;
+    }
+
+    .local-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255,255,255,.7);
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #45a879; }
+
+    .intro { max-width: 680px; margin-bottom: 26px; }
+    .eyebrow {
+      margin: 0 0 10px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 750;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); line-height: 1.08; letter-spacing: -.055em; }
+    .intro-copy { max-width: 580px; margin: 14px 0 0; color: var(--muted); font-size: 16px; }
+
+    .dropzone {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 24px;
+      padding: 23px 25px;
+      border: 1px dashed #9db8aa;
+      border-radius: 16px;
+      background: #f0f6f1;
+    }
+    .dropzone-copy { display: flex; align-items: center; gap: 15px; }
+    .upload-icon {
+      display: grid;
+      flex: 0 0 46px;
+      place-items: center;
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: #dcece1;
+      color: var(--green);
+      font-size: 23px;
+    }
+    .dropzone h2 { margin: 0; font-size: 15px; letter-spacing: -.01em; }
+    .dropzone p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+    .primary-button {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      background: var(--green);
+      color: #fff;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .primary-button:hover { background: var(--green-dark); }
+    .primary-button:focus-visible, select:focus-visible, .secondary-button:focus-visible {
+      outline: 3px solid #a8cfbb;
+      outline-offset: 2px;
+    }
+    #csv-file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; clip-path: inset(50%); }
+
+    .message { min-height: 22px; margin: 9px 2px 0; color: var(--muted); font-size: 12px; }
+    .message.error { color: #a4352b; }
+
+    .dashboard { display: none; }
+    .dashboard.visible { display: block; }
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 20px;
+      margin: 29px 0 14px;
+    }
+    .section-heading h2 { margin: 0; font-size: 19px; letter-spacing: -.03em; }
+    .file-name { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .secondary-button {
+      padding: 7px 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .stat-card, .panel { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); }
+    .stat-card { min-height: 105px; padding: 17px 19px; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { display: block; margin-top: 7px; font-size: 25px; font-weight: 730; letter-spacing: -.04em; }
+
+    .panel { margin-top: 15px; padding: 22px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .panel h2 { margin: 0; font-size: 18px; letter-spacing: -.03em; }
+    .panel-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .chart-controls { display: flex; flex-wrap: wrap; gap: 12px; margin: 21px 0 10px; }
+    .chart-controls[hidden] { display: none; }
+    .group-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; }
+    .group-controls[hidden] { display: none; }
+    .group-toggle { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 12px; }
+    .group-toggle input { accent-color: var(--green); }
+    .control { display: grid; gap: 5px; min-width: 150px; }
+    .control[hidden] { display: none; }
+    .control label { color: var(--muted); font-size: 11px; font-weight: 650; }
+    select {
+      min-width: 150px;
+      max-width: 250px;
+      padding: 8px 30px 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .control input {
+      width: 100%;
+      min-width: 150px;
+      max-width: 250px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .control input[aria-invalid="true"] { border-color: #a4352b; }
+    .chart-note { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; }
+    .chart-legend[hidden] { display: none; }
+    .legend-item { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
+    .legend-swatch { width: 10px; height: 10px; border-radius: 3px; }
+    .chart-layout { display: block; }
+    .chart-layout.filter-active { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 16px; align-items: start; }
+    .chart-wrap { min-width: 0; width: 100%; overflow-x: auto; }
+    #chart { display: block; width: 100%; min-width: 520px; height: auto; }
+    #chart[hidden] { display: none; }
+    .empty-chart { padding: 45px 10px; color: var(--muted); text-align: center; }
+    .filter-panel { max-height: 430px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfa; }
+    .filter-panel[hidden] { display: none; }
+    .filter-panel-head { padding: 13px 14px 10px; border-bottom: 1px solid var(--line); }
+    .filter-panel-head h3 { margin: 0; font-size: 13px; }
+    .filter-count { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+    .filter-actions { display: flex; gap: 8px; padding: 9px 12px 4px; }
+    .filter-action {
+      padding: 3px 0;
+      border: 0;
+      background: transparent;
+      color: var(--green);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 650;
+    }
+    .filter-action:hover { color: var(--green-dark); text-decoration: underline; }
+    .filter-options { display: grid; gap: 2px; max-height: 320px; overflow: auto; padding: 5px 12px 12px; }
+    .filter-option { display: flex; align-items: flex-start; gap: 8px; padding: 5px 2px; color: var(--ink); font-size: 12px; overflow-wrap: anywhere; cursor: pointer; }
+    .filter-option input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--green); }
+    dialog {
+      position: fixed;
+      top: 50%;
+      right: max(16px, calc((100vw - 1240px) / 2 + 20px));
+      left: auto;
+      width: min(480px, calc(100vw - 32px));
+      max-height: min(86vh, 760px);
+      margin: 0;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      color: var(--ink);
+      box-shadow: 0 24px 70px rgba(27, 55, 46, .22);
+      transform: translateY(-50%);
+    }
+    dialog::backdrop { background: rgba(15, 33, 29, .06); }
+    .group-dialog-content { padding: 22px; }
+    .group-dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .group-dialog-head h2 { margin: 0; font-size: 20px; letter-spacing: -.03em; }
+    .group-dialog-head p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .group-dialog-close { flex: 0 0 auto; }
+    .group-editor { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfa; }
+    .group-name-control { display: grid; gap: 5px; }
+    .group-name-control label { color: var(--muted); font-size: 11px; font-weight: 650; }
+    .group-name-control input {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+    }
+    .group-values-title { margin: 14px 0 6px; font-size: 12px; font-weight: 650; }
+    .group-value-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; max-height: 190px; overflow: auto; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .group-value-option { display: flex; gap: 7px; padding: 4px 0; color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
+    .group-value-option input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--green); }
+    .group-form-actions, .defined-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 13px; }
+    .group-error { min-height: 18px; margin: 8px 0 0; color: #a4352b; font-size: 12px; }
+    .defined-groups { margin-top: 18px; }
+    .defined-groups h3 { margin: 0 0 8px; font-size: 14px; }
+    .defined-group-list { display: grid; gap: 8px; }
+    .defined-group-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+    .defined-group-name { min-width: 0; font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+    .defined-group-members { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .defined-group-buttons { display: flex; flex: 0 0 auto; gap: 8px; }
+    .reset-groups { margin-top: 13px; color: #a4352b; }
+
+    .table-panel { padding: 0; overflow: hidden; }
+    .table-title { padding: 18px 20px 12px; }
+    .table-scroll { overflow: auto; max-height: 350px; border-top: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+    th, td { padding: 9px 13px; border-bottom: 1px solid #edf1ee; text-align: left; }
+    th { position: sticky; top: 0; z-index: 1; background: #f8faf8; color: #536561; font-weight: 650; }
+    td { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+    tr:last-child td { border-bottom: 0; }
+    .footer-note { margin: 20px 2px 0; color: var(--muted); font-size: 11px; }
+
+    @media (max-width: 700px) {
+      .shell { padding: 20px 16px 40px; }
+      .topbar { margin-bottom: 34px; }
+      .local-badge { max-width: 165px; font-size: 10px; }
+      .dropzone { align-items: flex-start; flex-direction: column; padding: 19px; }
+      .dropzone .primary-button { width: 100%; }
+      .stats { grid-template-columns: 1fr; gap: 9px; }
+      .stat-card { min-height: auto; padding: 13px 15px; }
+      .stat-value { font-size: 22px; }
+      .panel { padding: 17px; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .panel-head { flex-direction: column; }
+      .chart-layout.filter-active { grid-template-columns: minmax(0, 1fr); }
+      .filter-panel { max-height: 270px; }
+      .filter-options { max-height: 175px; }
+      .group-value-options { grid-template-columns: 1fr; }
+      .group-dialog-content { padding: 17px; }
+      dialog {
+        top: 12px;
+        right: 12px;
+        left: 12px;
+        width: auto;
+        max-height: 70vh;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">M</span><span>Mantis</span></div>
+      <div class="local-badge"><span class="status-dot" aria-hidden="true"></span>CSV stays in this browser</div>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <p class="eyebrow">A workspace for pricing actuaries</p>
+      <h1>Explore the experience behind the price.</h1>
+      <p class="intro-copy">Import policy or claims data to compare premiums, claim costs, and experience across segments. Spot patterns for deeper actuarial review, right in your browser.</p>
+    </section>
+
+    <section class="dropzone" aria-label="Import a CSV file">
+      <div class="dropzone-copy">
+        <div class="upload-icon" aria-hidden="true">↥</div>
+        <div>
+          <h2>Start with a CSV file</h2>
+          <p>Choose a comma-separated file from your computer or network folder.</p>
+        </div>
+      </div>
+      <label class="primary-button" for="csv-file">Choose CSV file</label>
+      <input id="csv-file" type="file" accept=".csv,text/csv">
+    </section>
+    <p id="message" class="message" role="status" aria-live="polite">Your file is read in this browser and is not sent to a server.</p>
+
+    <section id="dashboard" class="dashboard" aria-label="CSV data dashboard">
+      <div class="section-heading">
+        <div>
+          <h2>Your dataset</h2>
+          <div id="file-name" class="file-name"></div>
+        </div>
+        <button id="clear-button" class="secondary-button" type="button">Clear data</button>
+      </div>
+
+      <div class="stats" aria-label="Dataset summary">
+        <article class="stat-card"><span class="stat-label">Records</span><strong id="row-count" class="stat-value">0</strong></article>
+        <article class="stat-card"><span class="stat-label">Columns</span><strong id="column-count" class="stat-value">0</strong></article>
+        <article class="stat-card"><span class="stat-label">Empty cells</span><strong id="missing-count" class="stat-value">0</strong></article>
+      </div>
+
+      <section class="panel" aria-labelledby="chart-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="chart-title">Explore a comparison</h2>
+            <p id="chart-subtitle" class="panel-subtitle">Compare an aggregated measure across groups, optionally split by a categorical segment.</p>
+          </div>
+        </div>
+        <div class="chart-controls">
+          <div class="control">
+            <label for="chart-type-select">Chart type</label>
+            <select id="chart-type-select">
+              <option value="bar">Bar</option>
+              <option value="line">Line</option>
+              <option value="histogram">Histogram</option>
+            </select>
+          </div>
+          <div class="control">
+            <label id="category-label" for="category-select">Group by</label>
+            <select id="category-select"></select>
+          </div>
+          <div id="segment-control" class="control">
+            <label for="segment-select">Segment</label>
+            <select id="segment-select">
+              <option value="">None</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="filter-field-select">Filter by</label>
+            <select id="filter-field-select">
+              <option value="">None</option>
+            </select>
+          </div>
+          <div id="measure-control" class="control">
+            <label for="measure-select">Measure</label>
+            <select id="measure-select"></select>
+          </div>
+          <div id="aggregation-control" class="control">
+            <label for="aggregation-select">Calculation</label>
+            <select id="aggregation-select">
+              <option value="sum">Sum</option>
+              <option value="average">Average</option>
+              <option value="count">Record count</option>
+            </select>
+          </div>
+        </div>
+        <div id="group-controls" class="group-controls" hidden>
+          <label class="group-toggle" for="grouping-enabled">
+            <input id="grouping-enabled" type="checkbox" disabled>
+            Use defined groups
+          </label>
+          <button id="manage-groups" class="secondary-button" type="button">Define groups</button>
+          <span id="group-control-note" class="file-name"></span>
+        </div>
+        <div id="histogram-controls" class="chart-controls" hidden>
+          <div class="control">
+            <label for="histogram-scale-select">Y-axis</label>
+            <select id="histogram-scale-select">
+              <option value="frequency">Frequency</option>
+              <option value="probability">Probability (%)</option>
+            </select>
+          </div>
+          <div class="control">
+            <label for="histogram-bin-count">Number of bins (1-100)</label>
+            <input id="histogram-bin-count" type="number" min="1" max="100" step="1" value="10" inputmode="numeric">
+          </div>
+        </div>
+        <div id="chart-legend" class="chart-legend" hidden aria-label="Chart series"></div>
+        <div class="chart-layout">
+          <div class="chart-wrap">
+            <svg id="chart" role="img" aria-label="Bar chart"></svg>
+            <div id="empty-chart" class="empty-chart" hidden></div>
+          </div>
+          <aside id="filter-panel" class="filter-panel" aria-label="Filter values" hidden>
+            <div class="filter-panel-head">
+              <h3 id="filter-panel-title">Include values</h3>
+              <p id="filter-count" class="filter-count"></p>
+            </div>
+            <div class="filter-actions">
+              <button id="filter-select-all" class="filter-action" type="button">Select all</button>
+              <button id="filter-clear" class="filter-action" type="button">Clear all</button>
+            </div>
+            <div id="filter-options" class="filter-options"></div>
+          </aside>
+        </div>
+        <p id="chart-note" class="chart-note"></p>
+      </section>
+
+      <section class="panel table-panel" aria-labelledby="preview-title">
+        <div class="table-title">
+          <h2 id="preview-title">A peek at the rows</h2>
+          <p class="panel-subtitle">Showing up to the first 8 records.</p>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </section>
+      <p class="footer-note">This prototype does not save your file or send it over the network. Clear the data or close the tab when finished.</p>
+    </section>
+  </main>
+
+  <dialog id="group-dialog" aria-labelledby="group-dialog-title">
+    <div class="group-dialog-content">
+      <div class="group-dialog-head">
+        <div>
+          <h2 id="group-dialog-title">Define x-axis groups</h2>
+          <p id="group-dialog-description"></p>
+        </div>
+        <button id="group-dialog-close" class="secondary-button group-dialog-close" type="button">Close</button>
+      </div>
+      <form id="group-form" class="group-editor">
+        <div class="group-name-control">
+          <label for="group-name">Group name</label>
+          <input id="group-name" type="text" maxlength="80" autocomplete="off" required>
+        </div>
+        <p class="group-values-title">Choose at least two x-axis values</p>
+        <div id="group-value-options" class="group-value-options"></div>
+        <p id="group-error" class="group-error" role="alert"></p>
+        <div class="group-form-actions">
+          <button id="group-submit" class="primary-button" type="submit">Add group</button>
+          <button id="group-cancel-edit" class="secondary-button" type="button" hidden>Cancel edit</button>
+        </div>
+      </form>
+      <section class="defined-groups" aria-labelledby="defined-groups-title">
+        <h3 id="defined-groups-title">Defined groups for this x-axis field</h3>
+        <div id="defined-group-list" class="defined-group-list"></div>
+        <button id="reset-groups" class="filter-action reset-groups" type="button">Reset groups for this field</button>
+      </section>
+    </div>
+  </dialog>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var fileInput = document.getElementById("csv-file");
+      var message = document.getElementById("message");
+      var dashboard = document.getElementById("dashboard");
+      var chartTypeSelect = document.getElementById("chart-type-select");
+      var categorySelect = document.getElementById("category-select");
+      var categoryLabel = document.getElementById("category-label");
+      var segmentSelect = document.getElementById("segment-select");
+      var segmentControl = document.getElementById("segment-control");
+      var filterFieldSelect = document.getElementById("filter-field-select");
+      var chartLayout = document.querySelector(".chart-layout");
+      var filterPanel = document.getElementById("filter-panel");
+      var filterPanelTitle = document.getElementById("filter-panel-title");
+      var filterCount = document.getElementById("filter-count");
+      var filterOptions = document.getElementById("filter-options");
+      var measureSelect = document.getElementById("measure-select");
+      var aggregationSelect = document.getElementById("aggregation-select");
+      var measureControl = document.getElementById("measure-control");
+      var aggregationControl = document.getElementById("aggregation-control");
+      var histogramControls = document.getElementById("histogram-controls");
+      var histogramScaleSelect = document.getElementById("histogram-scale-select");
+      var histogramBinCount = document.getElementById("histogram-bin-count");
+      var chartSubtitle = document.getElementById("chart-subtitle");
+      var chartLegend = document.getElementById("chart-legend");
+      var groupControls = document.getElementById("group-controls");
+      var groupingEnabled = document.getElementById("grouping-enabled");
+      var manageGroupsButton = document.getElementById("manage-groups");
+      var groupControlNote = document.getElementById("group-control-note");
+      var groupDialog = document.getElementById("group-dialog");
+      var groupDialogTitle = document.getElementById("group-dialog-title");
+      var groupDialogDescription = document.getElementById("group-dialog-description");
+      var groupForm = document.getElementById("group-form");
+      var groupNameInput = document.getElementById("group-name");
+      var groupValueOptions = document.getElementById("group-value-options");
+      var groupError = document.getElementById("group-error");
+      var groupSubmit = document.getElementById("group-submit");
+      var groupCancelEdit = document.getElementById("group-cancel-edit");
+      var definedGroupList = document.getElementById("defined-group-list");
+      var resetGroupsButton = document.getElementById("reset-groups");
+      var activeData = null;
+      var categoryFields = [];
+      var measureFields = [];
+      var populatedFields = [];
+      var filterValues = [];
+      var selectedFilterValues = new Set();
+      var definedGroupsByField = new Map();
+      var groupingEnabledByField = new Map();
+      var activeGroupField = "";
+      var groupOptionValues = [];
+      var editingGroupIndex = -1;
+      var lastAggregation = "sum";
+      var controlsAreHistogram = false;
+      var numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+      var percentFormat = new Intl.NumberFormat(undefined, { style: "percent", maximumFractionDigits: 1 });
+      var chartColors = ["#176b55", "#e4a14b", "#5988a5", "#a05a71", "#7e67a1", "#78a56e", "#c76f3d", "#4f9b9b", "#aa8d43", "#687b9a"];
+
+      function parseCsv(text) {
+        var rows = [];
+        var row = [];
+        var cell = "";
+        var quoted = false;
+        var i;
+        var char;
+
+        text = text.replace(/^\uFEFF/, "");
+        for (i = 0; i < text.length; i += 1) {
+          char = text[i];
+          if (quoted) {
+            if (char === '"') {
+              if (text[i + 1] === '"') {
+                cell += '"';
+                i += 1;
+              } else {
+                quoted = false;
+              }
+            } else {
+              cell += char;
+            }
+          } else if (char === '"' && cell.length === 0) {
+            quoted = true;
+          } else if (char === ",") {
+            row.push(cell);
+            cell = "";
+          } else if (char === "\n" || char === "\r") {
+            if (char === "\r" && text[i + 1] === "\n") i += 1;
+            row.push(cell);
+            if (row.some(function (value) { return value.trim() !== ""; })) rows.push(row);
+            row = [];
+            cell = "";
+          } else {
+            cell += char;
+          }
+        }
+
+        if (quoted) throw new Error("The CSV contains a quoted field that was not closed.");
+        row.push(cell);
+        if (row.some(function (value) { return value.trim() !== ""; })) rows.push(row);
+        if (rows.length < 2) throw new Error("The CSV needs a header row and at least one data row.");
+
+        var usedHeaders = Object.create(null);
+        var headers = rows.shift().map(function (value, index) {
+          var name = value.trim() || "Column " + (index + 1);
+          var base = name;
+          var suffix = 2;
+          while (usedHeaders[name]) {
+            name = base + " (" + suffix + ")";
+            suffix += 1;
+          }
+          usedHeaders[name] = true;
+          return name;
+        });
+
+        var records = rows.map(function (values, rowIndex) {
+          if (values.length > headers.length && values.slice(headers.length).some(function (value) { return value.trim() !== ""; })) {
+            throw new Error("Row " + (rowIndex + 2) + " has more values than the header. Check the CSV formatting.");
+          }
+          var record = {};
+          headers.forEach(function (header, index) {
+            record[header] = (values[index] || "").trim();
+          });
+          return record;
+        });
+
+        return { headers: headers, records: records };
+      }
+
+      function numericValue(value) {
+        if (value === null || value.trim() === "") return null;
+        var normalized = value.replace(/[$,%]/g, "").replace(/,/g, "");
+        var parsed = Number(normalized);
+        return Number.isFinite(parsed) ? parsed : null;
+      }
+
+      function getColumnTypes(data) {
+        return data.headers.reduce(function (types, header) {
+          var values = data.records.map(function (record) { return record[header]; }).filter(function (value) { return value !== ""; });
+          var numericCount = values.filter(function (value) { return numericValue(value) !== null; }).length;
+          types[header] = {
+            populated: values.length > 0,
+            numeric: values.length > 0 && numericCount / values.length >= 0.85
+          };
+          return types;
+        }, {});
+      }
+
+      function setMessage(text, isError) {
+        message.textContent = text;
+        message.classList.toggle("error", Boolean(isError));
+      }
+
+      function addOption(select, value, label) {
+        var option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        select.appendChild(option);
+      }
+
+      function populateSelects(data) {
+        var types = getColumnTypes(data);
+        populatedFields = data.headers.filter(function (header) { return types[header].populated; });
+        categoryFields = populatedFields.filter(function (header) { return !types[header].numeric; });
+        measureFields = populatedFields.filter(function (header) { return types[header].numeric; });
+        definedGroupsByField = new Map();
+        groupingEnabledByField = new Map();
+        activeGroupField = "";
+        editingGroupIndex = -1;
+        filterFieldSelect.replaceChildren();
+        addOption(filterFieldSelect, "", "None");
+        categoryFields.forEach(function (header) { addOption(filterFieldSelect, header, header); });
+        filterFieldSelect.value = "";
+        selectedFilterValues = new Set();
+        updateFilterPanel(data);
+        measureSelect.replaceChildren();
+        measureFields.forEach(function (header) { addOption(measureSelect, header, header); });
+        var preferredMeasure = ["total_claim_amount", "vehicle_claim", "injury_claim", "property_claim"];
+        var measure = preferredMeasure.find(function (field) { return measureFields.indexOf(field) !== -1; }) || measureFields[0];
+        if (measure) measureSelect.value = measure;
+
+        updateChartControls();
+        updateChartDescription();
+        return { categoryCount: categoryFields.length, measureCount: measureFields.length };
+      }
+
+      function updateChartControls() {
+        var isHistogram = chartTypeSelect.value === "histogram";
+        if (isHistogram && !controlsAreHistogram && aggregationSelect.value !== "count") {
+          lastAggregation = aggregationSelect.value;
+        }
+        var previousCategory = categorySelect.value;
+        var fields = isHistogram
+          ? measureFields
+          : categoryFields.length > 0 ? categoryFields : populatedFields;
+        var preferredFields = isHistogram
+          ? ["total_claim_amount", "vehicle_claim", "injury_claim", "property_claim"]
+          : ["incident_type", "incident_severity", "policy_state", "fraud_reported"];
+        var preferred = preferredFields.find(function (field) { return fields.indexOf(field) !== -1; }) || fields[0];
+
+        categorySelect.replaceChildren();
+        fields.forEach(function (header) { addOption(categorySelect, header, header); });
+        if (fields.indexOf(previousCategory) !== -1) {
+          categorySelect.value = previousCategory;
+        } else if (preferred) {
+          categorySelect.value = preferred;
+        }
+        updateSegmentOptions();
+        categorySelect.disabled = fields.length === 0;
+        categoryLabel.textContent = isHistogram ? "Distribution variable" : "Group by";
+        measureControl.hidden = isHistogram;
+        segmentControl.hidden = isHistogram;
+        histogramControls.hidden = !isHistogram;
+
+        aggregationSelect.replaceChildren();
+        if (isHistogram || measureFields.length === 0) {
+          addOption(aggregationSelect, "count", "Record count");
+          aggregationSelect.value = "count";
+          aggregationSelect.disabled = true;
+        } else {
+          addOption(aggregationSelect, "sum", "Sum");
+          addOption(aggregationSelect, "average", "Average");
+          addOption(aggregationSelect, "count", "Record count");
+          aggregationSelect.value = isHistogram ? "count" : lastAggregation;
+          aggregationSelect.disabled = false;
+        }
+        aggregationControl.hidden = false;
+        controlsAreHistogram = isHistogram;
+        measureSelect.disabled = measureFields.length === 0;
+        updateGroupControls();
+      }
+
+      function updateSegmentOptions() {
+        var previousSegment = segmentSelect.value;
+        var fields = categoryFields.filter(function (header) { return header !== categorySelect.value; });
+        segmentSelect.replaceChildren();
+        addOption(segmentSelect, "", "None");
+        fields.forEach(function (header) { addOption(segmentSelect, header, header); });
+        segmentSelect.value = fields.indexOf(previousSegment) !== -1 ? previousSegment : "";
+      }
+
+      function getGroupsForField(field) {
+        return definedGroupsByField.get(field) || [];
+      }
+
+      function getAxisValues(field) {
+        var values = new Set(activeData.records.map(function (record) { return record[field]; }));
+        return Array.from(values).sort(function (a, b) {
+          if (a === "") return 1;
+          if (b === "") return -1;
+          return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+        });
+      }
+
+      function updateGroupControls() {
+        var field = categorySelect.value;
+        if (activeGroupField && activeGroupField !== field) {
+          groupingEnabledByField.set(activeGroupField, groupingEnabled.checked && !groupingEnabled.disabled);
+        }
+        activeGroupField = field;
+        var groups = getGroupsForField(field);
+        var isHistogram = chartTypeSelect.value === "histogram";
+        groupControls.hidden = isHistogram;
+        groupingEnabled.disabled = groups.length === 0 || !field;
+        groupingEnabled.checked = Boolean(field && groupingEnabledByField.get(field) && groups.length > 0);
+        if (groups.length === 0 && field) groupingEnabledByField.set(field, false);
+        manageGroupsButton.disabled = !field || !activeData || isHistogram;
+        manageGroupsButton.textContent = groups.length
+          ? "Edit groups (" + numberFormat.format(groups.length) + ")"
+          : "Define groups";
+        groupControlNote.textContent = field
+          ? "Groups are defined for " + field + "."
+          : "Choose an x-axis field first.";
+      }
+
+      function updateGroupValueOptions(selectedValues) {
+        groupValueOptions.replaceChildren();
+        groupOptionValues = getAxisValues(categorySelect.value);
+        var groups = getGroupsForField(categorySelect.value);
+        var assignedElsewhere = new Set();
+        groups.forEach(function (group, index) {
+          if (index !== editingGroupIndex) {
+            group.values.forEach(function (value) { assignedElsewhere.add(value); });
+          }
+        });
+
+        groupOptionValues.forEach(function (value, index) {
+          var label = document.createElement("label");
+          label.className = "group-value-option";
+          var checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.value = String(index);
+          checkbox.checked = selectedValues ? selectedValues.has(value) : false;
+          checkbox.disabled = assignedElsewhere.has(value);
+          var text = document.createElement("span");
+          text.textContent = value === "" ? "(blank)" : value;
+          label.appendChild(checkbox);
+          label.appendChild(text);
+          groupValueOptions.appendChild(label);
+        });
+      }
+
+      function renderDefinedGroups() {
+        var field = categorySelect.value;
+        var groups = getGroupsForField(field);
+        definedGroupList.replaceChildren();
+        resetGroupsButton.hidden = groups.length === 0;
+        if (groups.length === 0) {
+          var empty = document.createElement("p");
+          empty.className = "file-name";
+          empty.textContent = "No groups defined for this field yet.";
+          definedGroupList.appendChild(empty);
+          return;
+        }
+
+        groups.forEach(function (group, index) {
+          var item = document.createElement("div");
+          item.className = "defined-group-item";
+          var name = document.createElement("div");
+          name.className = "defined-group-name";
+          name.appendChild(document.createTextNode(group.name));
+          var members = document.createElement("span");
+          members.className = "defined-group-members";
+          members.textContent = group.values.map(function (value) { return value === "" ? "(blank)" : value; }).join(", ");
+          name.appendChild(members);
+
+          var buttons = document.createElement("div");
+          buttons.className = "defined-group-buttons";
+          var edit = document.createElement("button");
+          edit.className = "secondary-button";
+          edit.type = "button";
+          edit.textContent = "Edit";
+          edit.addEventListener("click", function () { beginGroupEdit(index); });
+          var remove = document.createElement("button");
+          remove.className = "secondary-button";
+          remove.type = "button";
+          remove.textContent = "Remove";
+          remove.addEventListener("click", function () { removeDefinedGroup(index); });
+          buttons.appendChild(edit);
+          buttons.appendChild(remove);
+          item.appendChild(name);
+          item.appendChild(buttons);
+          definedGroupList.appendChild(item);
+        });
+      }
+
+      function resetGroupForm() {
+        editingGroupIndex = -1;
+        groupNameInput.value = "";
+        groupSubmit.textContent = "Add group";
+        groupCancelEdit.hidden = true;
+        groupError.textContent = "";
+        updateGroupValueOptions(new Set());
+      }
+
+      function beginGroupEdit(index) {
+        var group = getGroupsForField(categorySelect.value)[index];
+        if (!group) return;
+        editingGroupIndex = index;
+        groupNameInput.value = group.name;
+        groupSubmit.textContent = "Save changes";
+        groupCancelEdit.hidden = false;
+        groupError.textContent = "";
+        updateGroupValueOptions(new Set(group.values));
+        groupNameInput.focus();
+      }
+
+      function openGroupDialog() {
+        if (!activeData || !categorySelect.value || chartTypeSelect.value === "histogram") return;
+        groupDialogTitle.textContent = "Define groups for " + categorySelect.value;
+        groupDialogDescription.textContent = "Choose x-axis values to combine. Values not assigned to a group remain separate.";
+        resetGroupForm();
+        renderDefinedGroups();
+        groupDialog.showModal();
+      }
+
+      function saveDefinedGroup(event) {
+        event.preventDefault();
+        var field = categorySelect.value;
+        var groups = getGroupsForField(field).slice();
+        var name = groupNameInput.value.trim();
+        var values = Array.prototype.map.call(
+          groupValueOptions.querySelectorAll('input[type="checkbox"]:checked'),
+          function (checkbox) { return groupOptionValues[Number(checkbox.value)]; }
+        );
+        var editingIndex = editingGroupIndex;
+
+        if (!name) {
+          groupError.textContent = "Enter a name for this group.";
+          return;
+        }
+        if (values.length < 2) {
+          groupError.textContent = "Select at least two x-axis values.";
+          return;
+        }
+        var otherGroups = groups.filter(function (_, index) { return index !== editingIndex; });
+        var normalizedName = name.toLocaleLowerCase();
+        if (otherGroups.some(function (group) { return group.name.toLocaleLowerCase() === normalizedName; })) {
+          groupError.textContent = "Each group needs a distinct name.";
+          return;
+        }
+        var assignedElsewhere = new Set();
+        otherGroups.forEach(function (group) {
+          group.values.forEach(function (value) { assignedElsewhere.add(value); });
+        });
+        if (values.some(function (value) { return assignedElsewhere.has(value); })) {
+          groupError.textContent = "An x-axis value can belong to only one group.";
+          return;
+        }
+        var selectedValues = new Set(values);
+        if (getAxisValues(field).some(function (value) {
+          var displayValue = value === "" ? "(blank)" : value;
+          return displayValue === name && !selectedValues.has(value) && !assignedElsewhere.has(value);
+        })) {
+          groupError.textContent = "This name matches an ungrouped x-axis value. Choose a different name.";
+          return;
+        }
+
+        var updatedGroup = { name: name, values: values };
+        if (editingIndex >= 0) groups[editingIndex] = updatedGroup;
+        else groups.push(updatedGroup);
+        definedGroupsByField.set(field, groups);
+        resetGroupForm();
+        renderDefinedGroups();
+        updateGroupControls();
+        renderChart();
+      }
+
+      function removeDefinedGroup(index) {
+        var field = categorySelect.value;
+        var groups = getGroupsForField(field).slice();
+        groups.splice(index, 1);
+        definedGroupsByField.set(field, groups);
+        if (editingGroupIndex === index) resetGroupForm();
+        else if (editingGroupIndex > index) editingGroupIndex -= 1;
+        updateGroupValueOptions(editingGroupIndex >= 0
+          ? new Set(groups[editingGroupIndex].values)
+          : new Set());
+        renderDefinedGroups();
+        updateGroupControls();
+        renderChart();
+      }
+
+      function resetDefinedGroups() {
+        var field = categorySelect.value;
+        definedGroupsByField.delete(field);
+        groupingEnabledByField.set(field, false);
+        groupingEnabled.checked = false;
+        resetGroupForm();
+        renderDefinedGroups();
+        updateGroupControls();
+        renderChart();
+      }
+
+      function updateFilterPanel(data) {
+        var field = filterFieldSelect.value;
+        filterOptions.replaceChildren();
+        filterPanel.hidden = !field;
+        chartLayout.classList.toggle("filter-active", Boolean(field));
+        if (!field) {
+          filterValues = [];
+          selectedFilterValues = new Set();
+          return;
+        }
+
+        filterPanelTitle.textContent = "Include " + field;
+        var distinct = new Set(data.records.map(function (record) { return record[field]; }));
+        filterValues = Array.from(distinct).sort(function (a, b) {
+          if (a === "") return 1;
+          if (b === "") return -1;
+          return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+        });
+        selectedFilterValues = new Set(filterValues);
+        filterValues.forEach(function (value, index) {
+          var label = document.createElement("label");
+          label.className = "filter-option";
+          var checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = true;
+          checkbox.value = String(index);
+          checkbox.addEventListener("change", function () {
+            if (checkbox.checked) selectedFilterValues.add(value);
+            else selectedFilterValues.delete(value);
+            updateFilterCount();
+            renderChart();
+          });
+          var text = document.createElement("span");
+          text.textContent = value === "" ? "(blank)" : value;
+          label.appendChild(checkbox);
+          label.appendChild(text);
+          filterOptions.appendChild(label);
+        });
+        updateFilterCount();
+      }
+
+      function updateFilterCount() {
+        filterCount.textContent = numberFormat.format(selectedFilterValues.size) + " of "
+          + numberFormat.format(filterValues.length) + " values included";
+      }
+
+      function selectFilterValues(shouldSelect) {
+        selectedFilterValues = shouldSelect ? new Set(filterValues) : new Set();
+        Array.prototype.forEach.call(filterOptions.querySelectorAll('input[type="checkbox"]'), function (checkbox) {
+          checkbox.checked = shouldSelect;
+        });
+        updateFilterCount();
+        renderChart();
+      }
+
+      function updateChartDescription() {
+        var type = chartTypeSelect.value;
+        chartSubtitle.textContent = type === "histogram"
+          ? "See how numeric values are distributed by record frequency."
+          : type === "line"
+            ? "Track an aggregated measure across ordered groups, optionally split by a categorical segment."
+            : "Compare an aggregated measure across groups, optionally split by a categorical segment.";
+        document.getElementById("chart").setAttribute("aria-label",
+          type === "histogram" ? "Histogram" : type === "line" ? "Line chart" : "Bar chart");
+      }
+
+      function renderStats(data) {
+        var missing = 0;
+        data.records.forEach(function (record) {
+          data.headers.forEach(function (header) {
+            if (record[header] === "") missing += 1;
+          });
+        });
+        document.getElementById("row-count").textContent = numberFormat.format(data.records.length);
+        document.getElementById("column-count").textContent = numberFormat.format(data.headers.length);
+        document.getElementById("missing-count").textContent = numberFormat.format(missing);
+      }
+
+      function renderPreview(data) {
+        var head = document.getElementById("table-head");
+        var body = document.getElementById("table-body");
+        head.replaceChildren();
+        body.replaceChildren();
+
+        var headerRow = document.createElement("tr");
+        data.headers.forEach(function (header) {
+          var th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = header;
+          headerRow.appendChild(th);
+        });
+        head.appendChild(headerRow);
+
+        data.records.slice(0, 8).forEach(function (record) {
+          var tr = document.createElement("tr");
+          data.headers.forEach(function (header) {
+            var td = document.createElement("td");
+            td.textContent = record[header];
+            td.title = record[header];
+            tr.appendChild(td);
+          });
+          body.appendChild(tr);
+        });
+      }
+
+      function svgElement(tag, attributes, text) {
+        var element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+
+      function renderLegend(seriesLabels, colors, enabled) {
+        chartLegend.replaceChildren();
+        chartLegend.hidden = !enabled;
+        if (!enabled) return;
+        seriesLabels.forEach(function (label, index) {
+          var item = document.createElement("span");
+          item.className = "legend-item";
+          var swatch = document.createElement("span");
+          swatch.className = "legend-swatch";
+          swatch.style.backgroundColor = colors[index];
+          var name = document.createElement("span");
+          name.textContent = label;
+          item.appendChild(swatch);
+          item.appendChild(name);
+          chartLegend.appendChild(item);
+        });
+      }
+
+      function aggregateValue(group, aggregation) {
+        if (aggregation === "count") return group.count;
+        if (aggregation === "average") return group.numericCount ? group.sum / group.numericCount : 0;
+        return group.sum;
+      }
+
+      function renderLineChart(svg, categories, seriesLabels, colors, note, noteSuffix) {
+        var sorted = categories.slice().sort(function (a, b) {
+          return a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: "base" });
+        });
+        var shown = sorted.slice(0, 12);
+        var width = 900;
+        var height = 380;
+        var left = 72;
+        var right = 28;
+        var top = 20;
+        var bottom = 105;
+        var plotWidth = width - left - right;
+        var plotHeight = height - top - bottom;
+        var values = shown.reduce(function (all, category) { return all.concat(category.values); }, []);
+        var minimum = Math.min(0, Math.min.apply(null, values));
+        var maximum = Math.max(0, Math.max.apply(null, values));
+        if (minimum === maximum) maximum = minimum + 1;
+
+        svg.setAttribute("aria-label", "Line chart with " + seriesLabels.length + " series");
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+        for (var tick = 0; tick <= 4; tick += 1) {
+          var value = maximum - tick * (maximum - minimum) / 4;
+          var y = top + tick * plotHeight / 4;
+          svg.appendChild(svgElement("line", {
+            x1: left, y1: y, x2: width - right, y2: y, stroke: "#e5ece8", "stroke-width": "1"
+          }));
+          svg.appendChild(svgElement("text", {
+            x: left - 10, y: y + 4, "text-anchor": "end", fill: "#647573", "font-size": "10",
+            "font-family": "Segoe UI, Arial, sans-serif"
+          }, numberFormat.format(value)));
+        }
+
+        seriesLabels.forEach(function (seriesLabel, seriesIndex) {
+          var points = shown.map(function (category, index) {
+            return {
+              category: category,
+              value: category.values[seriesIndex],
+              x: shown.length === 1 ? left + plotWidth / 2 : left + index * plotWidth / (shown.length - 1),
+              y: top + (maximum - category.values[seriesIndex]) / (maximum - minimum) * plotHeight
+            };
+          });
+          var path = points.map(function (point, index) {
+            return (index === 0 ? "M " : "L ") + point.x + " " + point.y;
+          }).join(" ");
+          svg.appendChild(svgElement("path", {
+            d: path, fill: "none", stroke: colors[seriesIndex], "stroke-width": "3",
+            "stroke-linecap": "round", "stroke-linejoin": "round"
+          }));
+          points.forEach(function (point) {
+            var marker = svgElement("circle", {
+              cx: point.x, cy: point.y, r: 5, fill: colors[seriesIndex], stroke: "#fff", "stroke-width": "2"
+            });
+            marker.appendChild(svgElement("title", {},
+              seriesLabel + " | " + point.category.label + ": " + numberFormat.format(point.value)));
+            svg.appendChild(marker);
+          });
+        });
+
+        shown.forEach(function (category, index) {
+          var x = shown.length === 1 ? left + plotWidth / 2 : left + index * plotWidth / (shown.length - 1);
+          var label = category.label.length > 18 ? category.label.slice(0, 15) + "..." : category.label;
+          var labelY = height - bottom + 22;
+          svg.appendChild(svgElement("text", {
+            x: x, y: labelY, transform: "rotate(-40 " + x + " " + labelY + ")",
+            "text-anchor": "end", fill: "#536561", "font-size": "10",
+            "font-family": "Segoe UI, Arial, sans-serif"
+          }, label));
+        });
+        note.textContent = sorted.length > shown.length
+          ? "Showing the first 12 of " + numberFormat.format(sorted.length) + " groups, ordered by label." + noteSuffix
+          : numberFormat.format(sorted.length) + " groups, ordered by label." + noteSuffix;
+      }
+
+      function renderBarChart(svg, categories, seriesLabels, colors, note, noteSuffix) {
+        var sorted = categories.slice().sort(function (a, b) { return b.totalValue - a.totalValue; });
+        var shown = sorted.slice(0, 12);
+        var width = 900;
+        var height = 420;
+        var left = 72;
+        var right = 28;
+        var top = 24;
+        var bottom = 118;
+        var plotWidth = width - left - right;
+        var plotHeight = height - top - bottom;
+        var values = shown.reduce(function (all, category) { return all.concat(category.values); }, []);
+        var minimum = Math.min(0, Math.min.apply(null, values));
+        var maximum = Math.max(0, Math.max.apply(null, values));
+        if (minimum === maximum) maximum = minimum + 1;
+        var span = maximum - minimum || 1;
+        var zeroY = top + maximum / span * plotHeight;
+
+        svg.setAttribute("aria-label", "Vertical bar chart with " + seriesLabels.length + " series");
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+        for (var tick = 0; tick <= 4; tick += 1) {
+          var value = maximum - tick * span / 4;
+          var y = top + tick * plotHeight / 4;
+          svg.appendChild(svgElement("line", {
+            x1: left, y1: y, x2: width - right, y2: y, stroke: "#e5ece8", "stroke-width": "1"
+          }));
+          svg.appendChild(svgElement("text", {
+            x: left - 10, y: y + 4, "text-anchor": "end", fill: "#647573", "font-size": "10",
+            "font-family": "Segoe UI, Arial, sans-serif"
+          }, numberFormat.format(value)));
+        }
+
+        var categoryWidth = plotWidth / shown.length;
+        shown.forEach(function (category, categoryIndex) {
+          var groupWidth = categoryWidth * 0.82;
+          var barWidth = groupWidth / seriesLabels.length;
+          var groupX = left + categoryIndex * categoryWidth + (categoryWidth - groupWidth) / 2;
+          category.values.forEach(function (value, seriesIndex) {
+            var valueY = top + (maximum - value) / span * plotHeight;
+            var rect = svgElement("rect", {
+              x: groupX + seriesIndex * barWidth, y: Math.min(zeroY, valueY),
+              width: Math.max(1, barWidth - 1), height: Math.max(1, Math.abs(zeroY - valueY)),
+              fill: colors[seriesIndex]
+            });
+            rect.appendChild(svgElement("title", {},
+              seriesLabels[seriesIndex] + " | " + category.label + ": " + numberFormat.format(value)));
+            svg.appendChild(rect);
+          });
+          var label = category.label.length > 18 ? category.label.slice(0, 15) + "..." : category.label;
+          var labelX = left + categoryIndex * categoryWidth + categoryWidth / 2;
+          var labelY = height - bottom + 22;
+          svg.appendChild(svgElement("text", {
+            x: labelX, y: labelY, transform: "rotate(-35 " + labelX + " " + labelY + ")",
+            "text-anchor": "end", fill: "#536561", "font-size": "10",
+            "font-family": "Segoe UI, Arial, sans-serif"
+          }, label));
+        });
+        note.textContent = sorted.length > shown.length
+          ? "Showing the 12 largest groups out of " + numberFormat.format(sorted.length) + "." + noteSuffix
+          : numberFormat.format(sorted.length) + " groups." + noteSuffix;
+      }
+
+      function renderHistogram(svg, empty, note, field, records, filterNote) {
+        var binCount = Number(histogramBinCount.value);
+        if (!Number.isInteger(binCount) || binCount < 1 || binCount > 100) {
+          histogramBinCount.setAttribute("aria-invalid", "true");
+          svg.setAttribute("hidden", "");
+          empty.hidden = false;
+          empty.textContent = "Enter a whole number of bins from 1 to 100.";
+          note.textContent = "";
+          return;
+        }
+        histogramBinCount.removeAttribute("aria-invalid");
+
+        var values = records.map(function (record) {
+          return numericValue(record[field]);
+        }).filter(function (value) { return value !== null; });
+        if (values.length === 0) {
+          svg.setAttribute("hidden", "");
+          empty.hidden = false;
+          empty.textContent = "No numeric values were found in this field.";
+          note.textContent = "";
+          return;
+        }
+
+        var minimum = Infinity;
+        var maximum = -Infinity;
+        values.forEach(function (value) {
+          if (value < minimum) minimum = value;
+          if (value > maximum) maximum = value;
+        });
+        if (minimum === maximum) {
+          var padding = Math.abs(minimum) * 0.05 || 0.5;
+          minimum -= padding;
+          maximum += padding;
+        }
+        var binWidth = (maximum - minimum) / binCount;
+        var bins = Array.from({ length: binCount }, function () { return 0; });
+        values.forEach(function (value) {
+          var index = Math.min(binCount - 1, Math.floor((value - minimum) / binWidth));
+          bins[index] += 1;
+        });
+
+        var width = 900;
+        var height = 380;
+        var left = 68;
+        var right = 25;
+        var top = 22;
+        var bottom = 82;
+        var plotWidth = width - left - right;
+        var plotHeight = height - top - bottom;
+        var maximumCount = Math.max.apply(null, bins);
+        var probabilityMode = histogramScaleSelect.value === "probability";
+        var axisMaximum = probabilityMode ? maximumCount / values.length : maximumCount;
+        var tickValues = [];
+        if (probabilityMode) {
+          for (var probabilityTick = 0; probabilityTick <= 4; probabilityTick += 1) {
+            tickValues.push(axisMaximum * probabilityTick / 4);
+          }
+        } else {
+          var countStep = Math.max(1, Math.ceil(maximumCount / 4));
+          for (var countTick = 0; countTick < maximumCount; countTick += countStep) {
+            tickValues.push(countTick);
+          }
+          tickValues.push(maximumCount);
+        }
+        svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+        svg.setAttribute("preserveAspectRatio", "xMinYMin meet");
+        svg.setAttribute("aria-label", probabilityMode
+          ? "Probability histogram of " + field
+          : "Frequency histogram of " + field);
+        svg.appendChild(svgElement("text", {
+          x: 16, y: top + plotHeight / 2, transform: "rotate(-90 16 " + (top + plotHeight / 2) + ")",
+          "text-anchor": "middle", fill: "#536561", "font-size": "11",
+          "font-family": "Segoe UI, Arial, sans-serif"
+        }, probabilityMode ? "Probability (%)" : "Frequency (records)"));
+        tickValues.forEach(function (tickValue) {
+          var fraction = tickValue / axisMaximum;
+          var y = top + plotHeight - fraction * plotHeight;
+          svg.appendChild(svgElement("line", {
+            x1: left, y1: y, x2: width - right, y2: y, stroke: "#e5ece8", "stroke-width": "1"
+          }));
+          svg.appendChild(svgElement("text", {
+            x: left - 10, y: y + 4, "text-anchor": "end", fill: "#647573", "font-size": "10",
+            "font-family": "Segoe UI, Arial, sans-serif"
+          }, probabilityMode ? percentFormat.format(tickValue) : numberFormat.format(tickValue)));
+        });
+
+        var barWidth = plotWidth / binCount;
+        var labelStep = Math.ceil(binCount / 15);
+        bins.forEach(function (count, index) {
+          var displayedValue = probabilityMode ? count / values.length : count;
+          var barHeight = displayedValue / axisMaximum * plotHeight;
+          var x = left + index * barWidth;
+          var y = top + plotHeight - barHeight;
+          var rect = svgElement("rect", {
+            x: x, y: y, width: Math.max(1, barWidth - 1), height: barHeight,
+            fill: index === binCount - 1 ? "#176b55" : "#8ab9a0"
+          });
+          var start = minimum + index * binWidth;
+          var end = index === binCount - 1 ? maximum : start + binWidth;
+          var tooltip = numberFormat.format(start) + " to " + numberFormat.format(end) + ": ";
+          tooltip += probabilityMode
+            ? percentFormat.format(count / values.length) + " probability (" + count + " records)"
+            : count + " records";
+          rect.appendChild(svgElement("title", {}, tooltip));
+          svg.appendChild(rect);
+          if (index % labelStep !== 0 && index !== binCount - 1) return;
+          var labelY = height - bottom + 20;
+          svg.appendChild(svgElement("text", {
+            x: x + barWidth / 2, y: labelY, transform: "rotate(-35 " + (x + barWidth / 2) + " " + labelY + ")",
+            "text-anchor": "end", fill: "#536561", "font-size": "9",
+            "font-family": "Segoe UI, Arial, sans-serif"
+          }, numberFormat.format(start) + " - " + numberFormat.format(end)));
+        });
+        var excluded = records.length - values.length;
+        note.textContent = probabilityMode
+          ? "Each bin shows its share of " + numberFormat.format(values.length) + " valid records across " + binCount + " bins."
+          : numberFormat.format(values.length) + " records across " + binCount + " bins.";
+        if (excluded) {
+          note.textContent += " " + numberFormat.format(excluded) + " blank or non-numeric values excluded.";
+        }
+        note.textContent += filterNote;
+      }
+
+      function renderChart() {
+        if (!activeData) return;
+        var svg = document.getElementById("chart");
+        var empty = document.getElementById("empty-chart");
+        var note = document.getElementById("chart-note");
+        svg.replaceChildren();
+        chartLegend.replaceChildren();
+        chartLegend.hidden = true;
+        empty.hidden = true;
+        svg.removeAttribute("hidden");
+
+        var category = categorySelect.value;
+        var measure = measureSelect.value;
+        var aggregation = aggregationSelect.value;
+        var filterField = filterFieldSelect.value;
+        var filterNote = filterField
+          ? " Filtered by " + filterField + ": " + numberFormat.format(selectedFilterValues.size) + " of "
+            + numberFormat.format(filterValues.length) + " values included."
+          : "";
+        var records = filterField
+          ? activeData.records.filter(function (record) { return selectedFilterValues.has(record[filterField]); })
+          : activeData.records;
+        if (records.length === 0) {
+          svg.setAttribute("hidden", "");
+          empty.hidden = false;
+          empty.textContent = "No records match the selected filters.";
+          note.textContent = "";
+          return;
+        }
+        if (chartTypeSelect.value === "histogram") {
+          if (!category) {
+            svg.setAttribute("hidden", "");
+            empty.hidden = false;
+            empty.textContent = "No numeric columns are available for a histogram.";
+            note.textContent = "";
+            return;
+          }
+          renderHistogram(svg, empty, note, category, records, filterNote);
+          return;
+        }
+        if (!category || (aggregation !== "count" && !measure)) {
+          svg.setAttribute("hidden", "");
+          empty.hidden = false;
+          empty.textContent = "This CSV needs at least one populated column to create a chart.";
+          note.textContent = "";
+          return;
+        }
+
+        var segmentField = segmentSelect.value;
+        var groupsForAxis = getGroupsForField(category);
+        var applyGroups = chartTypeSelect.value !== "histogram" && groupingEnabled.checked;
+        var segmentCounts = new Map();
+        if (segmentField) {
+          records.forEach(function (record) {
+            var label = record[segmentField] || "(blank)";
+            segmentCounts.set(label, (segmentCounts.get(label) || 0) + 1);
+          });
+        }
+        var rankedSegments = Array.from(segmentCounts.entries()).sort(function (a, b) {
+          return b[1] - a[1] || a[0].localeCompare(b[0], undefined, { sensitivity: "base" });
+        });
+        var maxSeries = 10;
+        var visibleSegmentCount = rankedSegments.length > maxSeries ? maxSeries - 1 : rankedSegments.length;
+        var visibleSegments = new Set(rankedSegments.slice(0, visibleSegmentCount).map(function (item) { return item[0]; }));
+        var omittedSegmentCount = rankedSegments.length - visibleSegmentCount;
+        var otherLabel = omittedSegmentCount ? "Other (" + omittedSegmentCount + " values)" : "";
+        var seriesLabels = segmentField
+          ? rankedSegments.slice(0, visibleSegmentCount).map(function (item) { return item[0]; })
+          : ["All records"];
+        if (omittedSegmentCount) seriesLabels.push(otherLabel);
+
+        var groups = new Map();
+        records.forEach(function (record) {
+          var rawCategoryValue = record[category];
+          var categoryValue = rawCategoryValue || "(blank)";
+          if (applyGroups) {
+            var definedGroup = groupsForAxis.find(function (group) { return group.values.indexOf(rawCategoryValue) !== -1; });
+            if (definedGroup) categoryValue = definedGroup.name;
+          }
+          var group = groups.get(categoryValue);
+          if (!group) {
+            group = { label: categoryValue, count: 0, numericCount: 0, sum: 0, series: new Map() };
+            groups.set(categoryValue, group);
+          }
+          group.count += 1;
+          var rawSegment = segmentField ? record[segmentField] || "(blank)" : "All records";
+          var seriesLabel = segmentField && !visibleSegments.has(rawSegment) ? otherLabel : rawSegment;
+          var seriesGroup = group.series.get(seriesLabel);
+          if (!seriesGroup) {
+            seriesGroup = { count: 0, numericCount: 0, sum: 0 };
+            group.series.set(seriesLabel, seriesGroup);
+          }
+          seriesGroup.count += 1;
+          if (aggregation !== "count") {
+            var value = numericValue(record[measure]);
+            if (value !== null) {
+              group.sum += value;
+              group.numericCount += 1;
+              seriesGroup.sum += value;
+              seriesGroup.numericCount += 1;
+            }
+          }
+        });
+
+        var categories = Array.from(groups.values()).map(function (group) {
+          return {
+            label: group.label,
+            values: seriesLabels.map(function (label) {
+              return aggregateValue(group.series.get(label) || { count: 0, numericCount: 0, sum: 0 }, aggregation);
+            }),
+            totalValue: aggregateValue(group, aggregation)
+          };
+        });
+        var colors = seriesLabels.map(function (_, index) { return chartColors[index % chartColors.length]; });
+        renderLegend(seriesLabels, colors, Boolean(segmentField));
+        var noteSuffix = filterNote;
+        if (applyGroups) {
+          noteSuffix += " Defined groups applied for " + category + ".";
+        }
+        if (segmentField) {
+          noteSuffix += " Split by " + segmentField + " into " + seriesLabels.length + " series.";
+        }
+        if (omittedSegmentCount) {
+          noteSuffix += " The remaining " + omittedSegmentCount + " values are combined as Other.";
+        }
+        svg.setAttribute("aria-label", chartTypeSelect.value === "line" ? "Line chart" : "Vertical bar chart");
+        if (chartTypeSelect.value === "line") {
+          renderLineChart(svg, categories, seriesLabels, colors, note, noteSuffix);
+          return;
+        }
+        if (categories.length === 0) {
+          svg.setAttribute("hidden", "");
+          empty.hidden = false;
+          empty.textContent = "No data was available for that comparison.";
+          note.textContent = "";
+          return;
+        }
+        renderBarChart(svg, categories, seriesLabels, colors, note, noteSuffix);
+      }
+
+      fileInput.addEventListener("change", function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") {
+          setMessage("Please choose a CSV file.", true);
+          fileInput.value = "";
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var data = parseCsv(String(reader.result || ""));
+            activeData = data;
+            var options = populateSelects(data);
+            renderStats(data);
+            renderPreview(data);
+            document.getElementById("file-name").textContent = file.name;
+            dashboard.classList.add("visible");
+            renderChart();
+            setMessage("Loaded " + numberFormat.format(data.records.length) + " records locally.", false);
+            if (options.measureCount === 0) setMessage("Loaded the CSV. No numeric columns were detected, so record-count charts are available.", false);
+          } catch (error) {
+            activeData = null;
+            dashboard.classList.remove("visible");
+            setMessage(error.message || "The CSV could not be read.", true);
+          }
+        };
+        reader.onerror = function () {
+          setMessage("The file could not be read. Try choosing it again.", true);
+        };
+        reader.readAsText(file);
+      });
+
+      chartTypeSelect.addEventListener("change", function () {
+        updateChartControls();
+        updateChartDescription();
+        renderChart();
+      });
+
+      manageGroupsButton.addEventListener("click", openGroupDialog);
+      groupingEnabled.addEventListener("change", function () {
+        groupingEnabledByField.set(categorySelect.value, groupingEnabled.checked);
+        renderChart();
+      });
+      groupForm.addEventListener("submit", saveDefinedGroup);
+      document.getElementById("group-dialog-close").addEventListener("click", function () {
+        groupDialog.close();
+      });
+      groupCancelEdit.addEventListener("click", resetGroupForm);
+      resetGroupsButton.addEventListener("click", resetDefinedGroups);
+      groupDialog.addEventListener("close", resetGroupForm);
+
+      filterFieldSelect.addEventListener("change", function () {
+        updateFilterPanel(activeData);
+        renderChart();
+      });
+      document.getElementById("filter-select-all").addEventListener("click", function () {
+        selectFilterValues(true);
+      });
+      document.getElementById("filter-clear").addEventListener("click", function () {
+        selectFilterValues(false);
+      });
+
+      categorySelect.addEventListener("change", function () {
+        updateSegmentOptions();
+        updateGroupControls();
+        renderChart();
+      });
+      [segmentSelect, measureSelect].forEach(function (select) {
+        select.addEventListener("change", renderChart);
+      });
+      histogramScaleSelect.addEventListener("change", renderChart);
+      histogramBinCount.addEventListener("input", renderChart);
+      aggregationSelect.addEventListener("change", function () {
+        lastAggregation = aggregationSelect.value;
+        renderChart();
+      });
+
+      document.getElementById("clear-button").addEventListener("click", function () {
+        activeData = null;
+        fileInput.value = "";
+        dashboard.classList.remove("visible");
+        document.getElementById("file-name").textContent = "";
+        setMessage("Data cleared from this page. Choose a CSV file to start again.", false);
+      });
+    }());
+  </script>
+</body>
+</html>
